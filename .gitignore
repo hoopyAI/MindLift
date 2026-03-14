@@ -11,6 +11,11 @@ package-lock.json
 # Internal planning docs
 docs/
 
+# Local evals (not published)
+evals/
+**/evals/
+*-workspace/
+
 # OS
 .DS_Store
 Thumbs.db
