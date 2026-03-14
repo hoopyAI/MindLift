@@ -1,0 +1,11 @@
+{
+  "name": "mindlift",
+  "description": "Capture knowledge from AI sessions and sync to Feishu Wiki",
+  "version": "1.0.0",
+  "author": { "name": "hoopyAI" },
+  "homepage": "https://github.com/hoopyAI/mindlift",
+  "repository": "https://github.com/hoopyAI/mindlift",
+  "license": "MIT",
+  "keywords": ["knowledge-base", "feishu", "wiki", "note-taking"],
+  "skills": "./skills/"
+}

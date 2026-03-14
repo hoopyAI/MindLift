@@ -1,0 +1,16 @@
+# Dependencies
+node_modules/
+package-lock.json
+
+# Environment variables
+.env
+
+# Wiki node cache (contains tokens)
+.feishu-nodes.json
+
+# Internal planning docs
+docs/
+
+# OS
+.DS_Store
+Thumbs.db
