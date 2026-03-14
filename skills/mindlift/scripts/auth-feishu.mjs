@@ -97,18 +97,20 @@ const server = http.createServer(async (req, res) => {
   const userToken = tokenData.data.access_token;
   const refreshToken = tokenData.data.refresh_token;
   const expiresIn = tokenData.data.expires_in;
+  const expiresAt = Math.floor(Date.now() / 1000) + expiresIn - 300; // 5-min buffer
 
-  // Save to .env
+  // Save all tokens to .env
   let envContent = await readFile('.env', 'utf-8').catch(() => '');
   envContent = upsertEnvVar(envContent, 'FEISHU_USER_ACCESS_TOKEN', userToken);
   if (refreshToken) {
-    envContent = upsertEnvVar(envContent, 'FEISHU_REFRESH_TOKEN', refreshToken);
+    envContent = upsertEnvVar(envContent, 'FEISHU_USER_REFRESH_TOKEN', refreshToken);
   }
+  envContent = upsertEnvVar(envContent, 'FEISHU_TOKEN_EXPIRES_AT', String(expiresAt));
   await writeFile('.env', envContent);
 
-  console.log(`\nSuccess! user_access_token saved to .env`);
-  console.log(`Expires in: ${expiresIn} seconds (~${Math.floor(expiresIn / 3600)}h)`);
-  if (refreshToken) console.log('refresh_token also saved for future use.');
+  console.log(`\nSuccess! Tokens saved to .env`);
+  console.log(`  access_token expires in: ${expiresIn}s (~${Math.floor(expiresIn / 3600)}h)`);
+  console.log(`  refresh_token valid for ~30 days (auto-refresh enabled)`);
   console.log('\nYou can now use /mindlift to capture knowledge.\n');
 });
 

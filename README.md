@@ -109,51 +109,56 @@ Start a new session and say: "I'd like to capture a concept about MCP" — your 
 
 ### Prerequisites
 
-This plugin syncs to **Feishu Wiki** using the Feishu Open API.
+This plugin syncs to **Feishu Wiki** using the Feishu Open API. One-time setup takes about 5 minutes. After that, token refresh is fully automatic for 30 days.
 
-#### Step 1: Create a Feishu self-built app
+#### 1. Create a Feishu self-built app (one-time)
 
-1. Go to [Feishu Open Platform](https://open.feishu.cn/app) and create a new app
-2. Copy the **App ID** and **App Secret**
+1. Go to [Feishu Open Platform](https://open.feishu.cn/app) and click **Create App** (创建企业自建应用)
+2. Enter the app, copy the **App ID** and **App Secret**
+3. Under **Permissions** (权限管理), enable these scopes for **both app identity and user identity**:
+   - `wiki:wiki`
+   - `docx:document`
+   - `docx:document:create`
+   - `drive:drive`
+4. Under **Features** > **Robot**, enable the robot feature
+5. Under **Security** > **Redirect URL**, add: `http://localhost:3000/callback`
+6. **Publish a version** — permissions only take effect after publishing. Repeat this step every time you change permissions.
 
-#### Step 2: Enable permissions
+#### 2. Configure `.env`
 
-Add these scopes (both app and user identity):
-- `wiki:wiki` or `wiki:node:create`
-- `docx:document` and `docx:document:create`
-
-#### Step 3: Enable robot feature
-
-App settings > Features > Robot > Enable
-
-#### Step 4: Add redirect URI
-
-App settings > Security > Redirect URL > Add `http://localhost:3000/callback`
-
-#### Step 5: Publish the app
-
-Publish a version after every permission change for changes to take effect.
-
-#### Step 6: Configure environment
-
-Create a `.env` file in your working directory:
+Create a `.env` file in your working directory with just the app credentials:
 
 ```
 FEISHU_APP_ID=cli_xxxx
 FEISHU_APP_SECRET=xxxx
 FEISHU_WIKI_SPACE_ID=xxxx
-FEISHU_USER_ACCESS_TOKEN=xxxx
 ```
 
-> The `.env` file is git-ignored and will not be committed.
+> To find your Wiki Space ID, open your Feishu wiki in a browser — the ID is in the URL. The `.env` file is git-ignored and will not be committed.
 
-#### Step 7: Get your first token
+#### 3. First-time authorization (one-time, auto-refresh after)
 
 ```bash
 node skills/mindlift/scripts/auth-feishu.mjs
 ```
 
-A browser window opens for OAuth consent. After approval, the token is saved to `.env` automatically. It expires in ~2 hours — re-run this command to refresh.
+A browser window opens automatically. Click **Allow** (允许) and the terminal will confirm success. Three tokens are saved to `.env`:
+
+| Variable | Purpose | Lifetime |
+|----------|---------|----------|
+| `FEISHU_USER_ACCESS_TOKEN` | API access token | ~2 hours |
+| `FEISHU_USER_REFRESH_TOKEN` | Silent refresh token | ~30 days |
+| `FEISHU_TOKEN_EXPIRES_AT` | Expiry timestamp (with 5-min buffer) | Updated on refresh |
+
+**You only need to run this once.** The upload script automatically refreshes the access token using the refresh token — no manual intervention for 30 days. After 30 days, re-run the auth command.
+
+#### 4. Verify configuration
+
+```bash
+npx tsx skills/mindlift/scripts/upload-to-feishu.ts --dry-run entries/concepts/什么是mcp.md
+```
+
+If you see category and block output, your configuration is correct.
 
 ### Categories
 
@@ -286,51 +291,56 @@ Fetch and follow instructions from https://raw.githubusercontent.com/hoopyAI/min
 
 ### 前置条件
 
-本插件使用**飞书开放平台 API** 同步到飞书知识库。
+本插件使用**飞书开放平台 API** 同步到飞书知识库。一次性配置约 5 分钟，之后 30 天内 token 完全自动刷新。
 
-#### 第1步：创建飞书自建应用
+#### 一、创建飞书自建应用（一次性）
 
-1. 前往 [飞书开放平台](https://open.feishu.cn/app)，创建一个新应用
-2. 复制 **App ID** 和 **App Secret**
+1. 前往 [飞书开放平台](https://open.feishu.cn/app)，点击「创建企业自建应用」
+2. 进入应用后，复制 **App ID** 和 **App Secret**
+3. 在「权限管理」中开启以下权限（**应用身份 + 用户身份均需开启**）：
+   - `wiki:wiki`
+   - `docx:document`
+   - `docx:document:create`
+   - `drive:drive`
+4. 在「功能」→「机器人」中开启机器人功能
+5. 在「安全设置」→「重定向 URL」中添加：`http://localhost:3000/callback`
+6. **发布版本** — 每次修改权限后，必须发布新版本才能生效
 
-#### 第2步：开启权限
+#### 二、配置 .env 文件
 
-添加以下权限（应用身份和用户身份都需要）：
-- `wiki:wiki` 或 `wiki:node:create`
-- `docx:document` 和 `docx:document:create`
-
-#### 第3步：启用机器人功能
-
-应用设置 > 功能 > 机器人 > 启用
-
-#### 第4步：添加重定向 URI
-
-应用设置 > 安全设置 > 重定向URL > 添加 `http://localhost:3000/callback`
-
-#### 第5步：发布应用
-
-每次修改权限后都需要发布新版本才能生效。
-
-#### 第6步：配置环境变量
-
-在工作目录下创建 `.env` 文件：
+在项目根目录创建 `.env`，填入应用凭证：
 
 ```
 FEISHU_APP_ID=cli_xxxx
 FEISHU_APP_SECRET=xxxx
 FEISHU_WIKI_SPACE_ID=xxxx
-FEISHU_USER_ACCESS_TOKEN=xxxx
 ```
 
-> `.env` 文件已被 git 忽略，不会被提交到代码仓库。
+> Wiki Space ID 可在浏览器打开飞书知识库，从 URL 中获取。`.env` 文件已被 git 忽略，不会被提交到代码仓库。
 
-#### 第7步：获取首次令牌
+#### 三、首次授权（一次性，之后自动刷新）
 
 ```bash
 node skills/mindlift/scripts/auth-feishu.mjs
 ```
 
-浏览器会打开进行 OAuth 授权。授权后令牌自动保存到 `.env`。令牌约 2 小时过期 — 重新运行此命令即可刷新。
+浏览器会自动打开，点击「允许」后终端显示授权成功。三个 token 自动保存到 `.env`：
+
+| 变量 | 用途 | 有效期 |
+|------|------|--------|
+| `FEISHU_USER_ACCESS_TOKEN` | API 访问令牌 | ~2 小时 |
+| `FEISHU_USER_REFRESH_TOKEN` | 无感刷新令牌 | ~30 天 |
+| `FEISHU_TOKEN_EXPIRES_AT` | 过期时间戳（提前 5 分钟） | 刷新时更新 |
+
+**只需运行一次。** 上传脚本会自动使用 refresh token 刷新 access token，30 天内无需手动操作。30 天后重新运行授权命令即可。
+
+#### 四、验证配置
+
+```bash
+npx tsx skills/mindlift/scripts/upload-to-feishu.ts --dry-run entries/concepts/什么是mcp.md
+```
+
+看到分类和 block 列表输出即表示配置成功。
 
 ### 知识分类
 

@@ -76,17 +76,74 @@ async function feishuFetch(url: string, token: string, options: RequestInit = {}
   return data;
 }
 
-async function getToken(): Promise<string> {
-  const userToken = process.env.FEISHU_USER_ACCESS_TOKEN;
-  if (userToken) return userToken;
+// ─── Token management (auto-refresh) ──────────────────────────────────────
+
+async function updateEnv(updates: Record<string, string>) {
+  let content = existsSync('.env') ? readFileSync('.env', 'utf-8') : '';
+  for (const [key, value] of Object.entries(updates)) {
+    if (content.includes(`${key}=`)) {
+      content = content.replace(new RegExp(`${key}=.*`), `${key}=${value}`);
+    } else {
+      content += `\n${key}=${value}`;
+    }
+  }
+  await fs.writeFile('.env', content, 'utf-8');
+}
+
+async function getAppToken(): Promise<string> {
   const res = await fetch(`${BASE_URL}/open-apis/auth/v3/app_access_token/internal`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ app_id: APP_ID, app_secret: APP_SECRET }),
   });
   const data = await res.json() as any;
-  if (!data.app_access_token) throw new Error(`Auth failed: ${JSON.stringify(data)}`);
+  if (!data.app_access_token) throw new Error(`App token failed: ${JSON.stringify(data)}`);
   return data.app_access_token;
+}
+
+async function refreshAccessToken(refreshToken: string): Promise<string> {
+  const appToken = await getAppToken();
+  const res = await fetch(`${BASE_URL}/open-apis/authen/v1/oidc/refresh_access_token`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${appToken}` },
+    body: JSON.stringify({ grant_type: 'refresh_token', refresh_token: refreshToken }),
+  });
+  const data = await res.json() as any;
+  if (!data.data?.access_token) {
+    throw new Error(`Token refresh failed: ${JSON.stringify(data)}\nRun: node skills/mindlift/scripts/auth-feishu.mjs`);
+  }
+  const newAccess = data.data.access_token;
+  const newRefresh = data.data.refresh_token;
+  const expiresAt = Math.floor(Date.now() / 1000) + data.data.expires_in - 300;
+
+  await updateEnv({
+    FEISHU_USER_ACCESS_TOKEN: newAccess,
+    FEISHU_USER_REFRESH_TOKEN: newRefresh,
+    FEISHU_TOKEN_EXPIRES_AT: String(expiresAt),
+  });
+  process.env.FEISHU_USER_ACCESS_TOKEN = newAccess;
+  process.env.FEISHU_USER_REFRESH_TOKEN = newRefresh;
+  process.env.FEISHU_TOKEN_EXPIRES_AT = String(expiresAt);
+
+  console.error('Token auto-refreshed');
+  return newAccess;
+}
+
+async function getToken(): Promise<string> {
+  const userToken = process.env.FEISHU_USER_ACCESS_TOKEN;
+  const expiresAt = parseInt(process.env.FEISHU_TOKEN_EXPIRES_AT ?? '0');
+  const refreshToken = process.env.FEISHU_USER_REFRESH_TOKEN;
+  const now = Math.floor(Date.now() / 1000);
+
+  // Token still valid
+  if (userToken && expiresAt > now) return userToken;
+
+  // Token expired but we have a refresh token — auto-refresh
+  if (refreshToken) return await refreshAccessToken(refreshToken);
+
+  // No refresh token — require manual auth
+  console.error('No valid token. Run: node skills/mindlift/scripts/auth-feishu.mjs');
+  process.exit(2);
 }
 
 async function createWikiNode(
